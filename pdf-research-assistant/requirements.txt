@@ -1,0 +1,17 @@
+pydantic
+pydantic-settings
+python-dotenv
+PyMuPDF
+loguru
+pytest
+typing_extensions
+langchain-text-splitters
+sentence-transformers
+chromadb
+langchain_chroma
+groq
+langchain-groq
+rank-bm25
+streamlit
+torchvision
+fitz
