@@ -1,16 +1,74 @@
+# =========================
+# Core
+# =========================
 pydantic
 pydantic-settings
 python-dotenv
-PyMuPDF
-loguru
-pytest
 typing_extensions
+loguru
+
+# =========================
+# LLM
+# =========================
+langchain
+langchain-core
+langchain-community
 langchain-text-splitters
+
+# =========================
+# Embeddings
+# =========================
 sentence-transformers
+transformers
+huggingface-hub
+tokenizers
+torch
+torchvision
+
+# =========================
+# Vector Database
+# =========================
 chromadb
-langchain_chroma
+langchain-chroma
+faiss-cpu
+
+# =========================
+# Hybrid Search
+# =========================
+rank-bm25
+
+# =========================
+# Document Loaders
+# =========================
+pymupdf
+pypdf
+unstructured
+
+# =========================
+# LLM Providers
+# =========================
 groq
 langchain-groq
-rank-bm25
+
+# =========================
+# Data Processing
+# =========================
+numpy
+pandas
+
+# =========================
+# UI
+# =========================
 streamlit
-torchvision
+
+# =========================
+# Utilities
+# =========================
+tqdm
+requests
+
+# =========================
+# Testing
+# =========================
+pytest
+pytest-asyncio

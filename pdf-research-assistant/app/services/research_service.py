@@ -1,4 +1,5 @@
 from app.models.chat_response import ChatResponse
+
 from app.services.embedding_service import EmbeddingService
 from app.services.vector_store_service import VectorStoreService
 from app.services.llm_service import LLMService
@@ -11,12 +12,14 @@ from app.services.query_rewrite_service import QueryRewriteService
 from app.services.query_expansion_service import QueryExpansionService
 from app.services.rrf_service import RRFService
 from app.services.document_selector_service import DocumentSelectorService
+from app.services.context_compression_service import ContextCompressionService
+
+
 class ResearchService:
 
     def __init__(self):
 
         self.embedding_service = EmbeddingService()
-
         self.vector_store = VectorStoreService()
         self.reranker_service = RerankerService()
         self.retrieval = RetrievalService()
@@ -28,180 +31,156 @@ class ResearchService:
         self.query_expander = QueryExpansionService()
         self.rrf_service = RRFService()
         self.document_selector = DocumentSelectorService()
+        self.context_compression = ContextCompressionService()
 
-    def ask(
-        self,
-        question: str,
-        document_name: str | None = None,
-) -> ChatResponse:
+    # =====================================================
+    # Private Pipeline
+    # =====================================================
+
+    def _prepare_context(
+            self,
+            question: str,
+            document_name: str | None,
+    ):
+
         if document_name is None:
-
             document_name = self.document_selector.select_document(
                 question
             )
-    
-        # --------------------------------------------------
-        # Conversation History
-        # --------------------------------------------------
 
         history = self.memory_service.get_history()
 
-        # --------------------------------------------------
-        # Query Rewrite
-        # --------------------------------------------------
-
         rewritten_question = self.query_rewriter.rewrite(
-
             question=question,
-
             history=history,
-
         )
 
-        print("=" * 100)
-        print("Original Question:")
-        print(question)
-
-        print("\nRewritten Question:")
-        print(rewritten_question)
-
-        # --------------------------------------------------
-        # Query Expansion
-        # --------------------------------------------------
-
-        queries = self.query_expander.expand(
+        expanded_queries = self.query_expander.expand(
             rewritten_question
         )
 
-        print("\nExpanded Queries:")
+        print("=" * 100)
+        print("Original Question")
+        print(question)
 
-        for q in queries:
+        print("\nRewritten Question")
+        print(rewritten_question)
+
+        print("\nExpanded Queries")
+
+        for q in expanded_queries:
             print("-", q)
 
-        # --------------------------------------------------
-        # Retrieve from every query
-        # --------------------------------------------------
-
         retrieved_lists = []
-        for q in queries:
+
+        for q in expanded_queries:
+
             chunks = self.hybrid.retrieve(
                 question=q,
                 top_k=10,
-                document_name=document_name
+                document_name=document_name,
             )
+
             retrieved_lists.append(chunks)
 
-        print(f"\nRetrieved Chunks : {len(retrieved_lists)}")
-
-        # --------------------------------------------------
-        # Cross Encoder Reranking
-        # --------------------------------------------------
-
         retrieved_chunks = self.rrf_service.fuse(
-
             ranked_lists=retrieved_lists
-
         )
 
-        # --------------------------------------------------
-        # Build Context
-        # --------------------------------------------------
+        retrieved_chunks = self.reranker_service.rerank(
+            question=rewritten_question,
+            chunks=retrieved_chunks,
+            top_k=5,
+        )
 
-        context = "\n\n".join(
-
-            chunk.content
-
-            for chunk in retrieved_chunks
-
+        context = self.context_compression.compress(
+            question=rewritten_question,
+            chunks=retrieved_chunks,
         )
 
         print("=" * 100)
-        print("CONTEXT")
+        print("Context")
         print(context)
         print("=" * 100)
 
-        # --------------------------------------------------
-        # LLM
-        # --------------------------------------------------
-
-        answer = self.llm.generate(
-
-            question=question,
-
-            context=context,
-
-            history=history,
-
+        return (
+            history,
+            rewritten_question,
+            context,
+            retrieved_chunks,
         )
 
-        # --------------------------------------------------
-        # Memory
-        # --------------------------------------------------
+    # =====================================================
+    # Normal Chat
+    # =====================================================
+
+    def ask(
+            self,
+            question: str,
+            document_name: str | None = None,
+    ) -> ChatResponse:
+
+        (
+            history,
+            rewritten_question,
+            context,
+            retrieved_chunks,
+        ) = self._prepare_context(
+            question,
+            document_name,
+        )
+
+        answer = self.llm.generate(
+            question=rewritten_question,
+            context=context,
+            history=history,
+        )
 
         self.memory_service.add_user_message(question)
-
         self.memory_service.add_assistant_message(answer)
-
-        # --------------------------------------------------
-        # Sources
-        # --------------------------------------------------
 
         sources = self.citation_service.format_sources(
             retrieved_chunks
         )
 
         return ChatResponse(
-
             question=question,
-
             answer=answer,
-
             retrieved_chunks=retrieved_chunks,
-
             sources=sources,
-
         )
+
+    # =====================================================
+    # Streaming Chat
+    # =====================================================
 
     def ask_stream(
             self,
             question: str,
             document_name: str | None = None,
     ):
-        history = self.memory_service.get_history()
 
-        retrieved_chunks = self.hybrid.retrieve(
-            question=question,
-            top_k=20,
-            document_name=document_name
-        )
-
-        retrieved_chunks = self.reranker_service.rerank(
-            question=question,
-            chunks=retrieved_chunks,
-            top_k=5,
-        )
-
-        context = "\n\n".join(
-
-            chunk.content
-
-            for chunk in retrieved_chunks
+        (
+            history,
+            rewritten_question,
+            context,
+            retrieved_chunks,
+        ) = self._prepare_context(
+            question,
+            document_name,
         )
 
         answer = ""
 
         for token in self.llm.generate_stream(
-
-                question=question,
-
+                question=rewritten_question,
                 context=context,
-
                 history=history,
         ):
+
             answer += token
 
             yield token
 
         self.memory_service.add_user_message(question)
-
         self.memory_service.add_assistant_message(answer)
