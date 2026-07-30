@@ -2,6 +2,8 @@ from pydantic_settings import BaseSettings,SettingsConfigDict
 from dotenv import load_dotenv
 from pathlib import Path
 load_dotenv()
+#BASE_DIR = Path(__file__).resolve().parents[2]
+
 class Settings(BaseSettings):
     APP_NAME: str
     STORAGE_PATH:Path
@@ -16,6 +18,7 @@ class Settings(BaseSettings):
     GROQ_API_KEY:str
     GROQ_MODEL:str
     CROSS_ENCODER_MODEL:str
+    # model_config = SettingsConfigDict(env_file=BASE_DIR /".env", env_file_encoding="utf-8")
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 settings = Settings()

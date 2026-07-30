@@ -14,4 +14,3 @@ langchain-groq
 rank-bm25
 streamlit
 torchvision
-fitz
