@@ -53,7 +53,7 @@ class VectorStoreService:
                 }
             )
 
-        self.collection.add(
+        VectorStoreService._collection.add(
 
             ids=ids,
 
@@ -87,7 +87,7 @@ class VectorStoreService:
 
         else:
 
-            results = self.collection.query(
+            results = VectorStoreService._collection.query(
 
                 query_embeddings=[query_embedding],
 
@@ -139,21 +139,21 @@ class VectorStoreService:
             self,
             document_name: str,
     ):
-        self.collection.delete(
+        VectorStoreService._collection.delete(
             where={
                 "document_name": document_name
             }
         )
 
     def count(self):
-        return self.collection.count()
+        return VectorStoreService._collection.count()
 
     def document_exists(
             self,
             document_hash: str,
     ) -> bool:
 
-        results = self.collection.get(
+        results = VectorStoreService._collection.get(
 
             where={
                 "document_hash": document_hash
@@ -165,7 +165,7 @@ class VectorStoreService:
 
     def get_all_chunks(self):
 
-        results = self.collection.get()
+        results = VectorStoreService._collection.get()
 
         chunks = []
 
@@ -202,7 +202,7 @@ class VectorStoreService:
 
                 metadata["document_name"]
 
-                for metadata in self.collection.get()["metadatas"]
+                for metadata in VectorStoreService._collection.get()["metadatas"]
 
             )
 
