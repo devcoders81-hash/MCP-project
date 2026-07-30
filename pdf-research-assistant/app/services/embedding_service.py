@@ -1,4 +1,5 @@
 from sentence_transformers import SentenceTransformer
+import torch
 
 from app.config.Settings import settings
 from app.models.chunk import Chunk
@@ -6,51 +7,84 @@ from app.models.embeddings import ChunkEmbedding
 
 
 class EmbeddingService:
-    _instance=None
-    _model=None
 
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super(EmbeddingService, cls).__new__(cls)
-        return cls._instance
+    _model = None
 
     def __init__(self):
-        if self.__class__._model is None:
 
-            print("Loading embedding model...")
+        if EmbeddingService._model is None:
 
-            self.__class__._model  = SentenceTransformer(
-                settings.EMBEDDING_MODEL
+            device = (
+                "cuda"
+                if torch.cuda.is_available()
+                else "cpu"
+            )
+
+            print(
+                f"Loading embedding model on {device}..."
+            )
+
+            EmbeddingService._model = SentenceTransformer(
+                settings.EMBEDDING_MODEL,
+                device=device,
             )
 
             print("Embedding model loaded.")
+
+    @property
+    def model(self):
+        return EmbeddingService._model
+
+    # --------------------------------------------------
+    # Internal Encode
+    # --------------------------------------------------
+
+    def _encode(
+        self,
+        texts: str | list[str],
+    ):
+
+        return self.model.encode(
+            texts,
+            batch_size=settings.EMBEDDING_BATCH_SIZE,
+            convert_to_numpy=True,
+            normalize_embeddings=True,
+        )
+
+    # --------------------------------------------------
+    # Single Embedding
+    # --------------------------------------------------
 
     def generate_embedding(
         self,
         text: str,
     ) -> list[float]:
 
-        embedding = self.__class__._model.encode(
-            text,
-            convert_to_numpy=True,
-            normalize_embeddings=True,
-        )
+        return self._encode(text).tolist()
 
-        return embedding.tolist()
+    # --------------------------------------------------
+    # Batch Embeddings
+    # --------------------------------------------------
 
     def generate_embeddings(
         self,
         chunks: list[Chunk],
-            document_hash:str
+        document_hash: str,
     ) -> list[ChunkEmbedding]:
+
+        texts = [
+            chunk.content
+            for chunk in chunks
+        ]
+
+        vectors = self._encode(texts)
 
         embeddings = []
 
-        for chunk in chunks:
-
-            vector = self.generate_embedding(
-                chunk.content
-            )
+        for chunk, vector in zip(
+            chunks,
+            vectors,
+        ):
 
             embeddings.append(
 
@@ -68,22 +102,26 @@ class EmbeddingService:
 
                     content=chunk.content,
 
-                    embedding=vector
+                    embedding=vector.tolist(),
+
                 )
 
             )
 
         return embeddings
 
+    # --------------------------------------------------
+    # Query Embedding
+    # --------------------------------------------------
+
     def generate_query_embedding(
-            self,
-            question: str,
+        self,
+        question: str,
     ) -> list[float]:
-        query = f"Represent this sentence for searching relevant passages: {question}"
-        embedding = self.__class__._model.encode(
-            query,
-            normalize_embeddings=True,
-            convert_to_numpy=True,
+
+        query = (
+            "Represent this sentence for searching "
+            f"relevant passages: {question}"
         )
 
-        return embedding.tolist()
+        return self._encode(query).tolist()

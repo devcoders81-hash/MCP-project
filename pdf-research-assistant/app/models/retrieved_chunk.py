@@ -18,3 +18,4 @@ class RetrievedChunk(BaseModel):
     bm25_score: float = 0.0
 
     rerank_score: float = 0.0
+    #rrf_score: float = 0.0

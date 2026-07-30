@@ -1,23 +1,29 @@
-import chromadb
+from chromadb import PersistentClient
 from app.config.Settings import settings
 from app.models.embeddings import ChunkEmbedding
 from app.models.retrieved_chunk import RetrievedChunk
 
 
 class VectorStoreService:
-
+    _client=None
+    _collection = None
     def __init__(self):
+        if VectorStoreService._client is None:
 
-        self.client = chromadb.PersistentClient(
-            path=str(settings.CHROMA_PATH)
-        )
+            VectorStoreService._client = PersistentClient(
+                path=str(settings.CHROMA_PATH)
+            )
 
-        self.collection = self.client.get_or_create_collection(
-            name=settings.COLLECTION_NAME,
-            metadata={
-                "hnsw:space": "cosine"
-            }
-        )
+            VectorStoreService._collection = VectorStoreService.client.get_or_create_collection(
+                name=settings.COLLECTION_NAME,
+                metadata={
+                    "hnsw:space": "cosine"
+                }
+            )
+
+    @property
+    def collection(self):
+        return VectorStoreService._collection
 
     def add_embeddings(
             self,
