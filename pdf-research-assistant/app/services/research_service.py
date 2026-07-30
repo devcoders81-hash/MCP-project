@@ -7,7 +7,10 @@ from app.services.retrieval_service import RetrievalService
 from app.services.hybrid_service import HybridService
 from app.services.citation_service import CitationService
 from app.services.memory_service import MemoryService
-
+from app.services.query_rewrite_service import QueryRewriteService
+from app.services.query_expansion_service import QueryExpansionService
+from app.services.rrf_service import RRFService
+from app.services.document_selector_service import DocumentSelectorService
 class ResearchService:
 
     def __init__(self):
@@ -21,49 +24,132 @@ class ResearchService:
         self.llm = LLMService()
         self.citation_service = CitationService()
         self.memory_service = MemoryService()
-
+        self.query_rewriter = QueryRewriteService()
+        self.query_expander = QueryExpansionService()
+        self.rrf_service = RRFService()
+        self.document_selector = DocumentSelectorService()
 
     def ask(
-            self,
-            question: str,
-            document_name:str|None = None,
-    ) -> ChatResponse:
-        retrieved_chunks = self.hybrid.retrieve(
+        self,
+        question: str,
+        document_name: str | None = None,
+) -> ChatResponse:
+        if document_name is None:
+
+            document_name = self.document_selector.select_document(
+                question
+            )
+    
+        # --------------------------------------------------
+        # Conversation History
+        # --------------------------------------------------
+
+        history = self.memory_service.get_history()
+
+        # --------------------------------------------------
+        # Query Rewrite
+        # --------------------------------------------------
+
+        rewritten_question = self.query_rewriter.rewrite(
 
             question=question,
 
-            top_k=5,
-            document_name=document_name
+            history=history,
+
         )
+
+        print("=" * 100)
+        print("Original Question:")
+        print(question)
+
+        print("\nRewritten Question:")
+        print(rewritten_question)
+
+        # --------------------------------------------------
+        # Query Expansion
+        # --------------------------------------------------
+
+        queries = self.query_expander.expand(
+            rewritten_question
+        )
+
+        print("\nExpanded Queries:")
+
+        for q in queries:
+            print("-", q)
+
+        # --------------------------------------------------
+        # Retrieve from every query
+        # --------------------------------------------------
+
+        retrieved_lists = []
+        for q in queries:
+            chunks = self.hybrid.retrieve(
+                question=q,
+                top_k=10,
+                document_name=document_name
+            )
+            retrieved_lists.append(chunks)
+
+        print(f"\nRetrieved Chunks : {len(retrieved_lists)}")
+
+        # --------------------------------------------------
+        # Cross Encoder Reranking
+        # --------------------------------------------------
+
+        retrieved_chunks = self.rrf_service.fuse(
+
+            ranked_lists=retrieved_lists
+
+        )
+
+        # --------------------------------------------------
+        # Build Context
+        # --------------------------------------------------
+
         context = "\n\n".join(
 
             chunk.content
 
             for chunk in retrieved_chunks
+
         )
-        print("=" * 100)
-        print("QUESTION:")
-        print(question)
 
         print("=" * 100)
-        print("CONTEXT:")
+        print("CONTEXT")
         print(context)
-
         print("=" * 100)
-        history=self.memory_service.get_history()
+
+        # --------------------------------------------------
+        # LLM
+        # --------------------------------------------------
+
         answer = self.llm.generate(
 
             question=question,
 
             context=context,
+
             history=history,
+
         )
+
+        # --------------------------------------------------
+        # Memory
+        # --------------------------------------------------
+
         self.memory_service.add_user_message(question)
 
         self.memory_service.add_assistant_message(answer)
+
+        # --------------------------------------------------
+        # Sources
+        # --------------------------------------------------
+
         sources = self.citation_service.format_sources(
             retrieved_chunks
         )
+
         return ChatResponse(
 
             question=question,
@@ -71,7 +157,9 @@ class ResearchService:
             answer=answer,
 
             retrieved_chunks=retrieved_chunks,
-            sources=sources
+
+            sources=sources,
+
         )
 
     def ask_stream(

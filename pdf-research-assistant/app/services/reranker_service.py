@@ -1,6 +1,7 @@
 from sentence_transformers import CrossEncoder
 
 from app.models.retrieved_chunk import RetrievedChunk
+from app.config.Settings import settings
 
 
 class RerankerService:
@@ -16,7 +17,7 @@ class RerankerService:
             print("Loading Cross Encoder...")
 
             self.__class__._model  = CrossEncoder(
-                "cross-encoder/ms-marco-MiniLM-L-6-v2"
+                settings.CROSS_ENCODER_MODEL
             )
 
             print("Cross Encoder Loaded.")
