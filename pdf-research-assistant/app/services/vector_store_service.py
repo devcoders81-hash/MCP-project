@@ -14,7 +14,7 @@ class VectorStoreService:
                 path=str(settings.CHROMA_PATH)
             )
 
-            VectorStoreService._collection = VectorStoreService.client.get_or_create_collection(
+            VectorStoreService._collection = VectorStoreService._client.get_or_create_collection(
                 name=settings.COLLECTION_NAME,
                 metadata={
                     "hnsw:space": "cosine"
